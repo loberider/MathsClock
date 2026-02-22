@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maths Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fraunces:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #fdf6ec;
+    --warm-white: #fff9f2;
+    --ink: #1a1208;
+    --ink-light: #6b5c45;
+    --hour-hand: #c0392b;
+    --minute-hand: #1a1208;
+    --second-hand: #e67e22;
+    --accent-blue: #2980b9;
+    --accent-teal: #1abc9c;
+    --accent-purple: #8e44ad;
+    --tick-major: #1a1208;
+    --tick-minor: #c8b99a;
+    --face-bg: #fff9f2;
+    --face-border: #e8d8c0;
+    --dot-color: #2c3e50;
+    --frac-color: #1a1208;
+    --mode-active-bg: #1a1208;
+    --mode-active-text: #fdf6ec;
+    --mode-idle-bg: transparent;
+    --mode-idle-text: #6b5c45;
+    --hint-color: #9b8a72;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: var(--cream);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    gap: 28px;
+  }
+
+  h1 {
+    font-family: 'Fraunces', serif;
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    color: var(--ink);
+    letter-spacing: -0.02em;
+    text-align: center;
+    line-height: 1.1;
+  }
+  h1 span { color: var(--hour-hand); font-style: italic; }
+
+  /* Mode selector */
+  .mode-selector {
+    display: flex;
+    background: #ede3d6;
+    border-radius: 50px;
+    padding: 4px;
+    gap: 2px;
+    position: relative;
+  }
+
+  .mode-btn {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: clamp(0.75rem, 2.5vw, 0.9rem);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: none;
+    background: none;
+    cursor: pointer;
+    padding: 10px 20px;
+    border-radius: 46px;
+    color: var(--mode-idle-text);
+    transition: color 0.2s, background 0.2s, transform 0.1s;
+    position: relative;
+    z-index: 1;
+    white-space: nowrap;
+  }
+
+  .mode-btn:focus-visible {
+    outline: 3px solid var(--accent-blue);
+    outline-offset: 2px;
+  }
+
+  .mode-btn.active {
+    background: var(--mode-active-bg);
+    color: var(--mode-active-text);
+    box-shadow: 0 2px 8px rgba(26,18,8,0.18);
+  }
+
+  .mode-btn:not(.active):hover {
+    color: var(--ink);
+    background: rgba(26,18,8,0.08);
+  }
+
+  /* Tooltip */
+  .mode-btn[data-tooltip] { position: relative; }
+  .mode-btn[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--cream);
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  /* Clock container */
+  .clock-wrap {
+    position: relative;
+    width: min(420px, 90vw);
+    height: min(420px, 90vw);
+  }
+
+  .clock-face {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: var(--face-bg);
+    border: 3px solid var(--face-border);
+    box-shadow:
+      0 0 0 8px var(--cream),
+      0 0 0 10px var(--face-border),
+      0 16px 48px rgba(0,0,0,0.12),
+      inset 0 2px 8px rgba(255,255,255,0.8);
+    position: relative;
+    overflow: visible;
+  }
+
+  /* Center hint */
+  .center-hint {
+    position: absolute;
+    top: 62%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .center-hint.visible { opacity: 1; }
+  .center-hint-text {
+    font-size: clamp(0.5rem, 1.5vw, 0.65rem);
+    font-weight: 700;
+    color: var(--hint-color);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    display: block;
+    margin-top: 6px;
+  }
+
+  /* Center dot */
+  .center-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 12px;
+    height: 12px;
+    background: var(--ink);
+    border-radius: 50%;
+    z-index: 10;
+  }
+
+  /* Hands */
+  .hand {
+    position: absolute;
+    bottom: 50%;
+    left: 50%;
+    transform-origin: bottom center;
+    border-radius: 4px 4px 2px 2px;
+    z-index: 5;
+  }
+
+  .hand-hour {
+    width: 6px;
+    height: 28%;
+    background: var(--hour-hand);
+    margin-left: -3px;
+    border-radius: 4px 4px 3px 3px;
+  }
+
+  .hand-minute {
+    width: 4px;
+    height: 40%;
+    background: var(--minute-hand);
+    margin-left: -2px;
+  }
+
+  .hand-second {
+    width: 2px;
+    height: 44%;
+    background: var(--second-hand);
+    margin-left: -1px;
+    z-index: 6;
+  }
+
+  /* Tick marks via SVG overlay */
+  .clock-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  /* Labels */
+  .label-container {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  .hour-label {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate(-50%, -50%);
+    /* box sizing */
+    width: clamp(36px, 12%, 56px);
+    height: clamp(36px, 12%, 56px);
+  }
+
+  /* Angle mode */
+  .angle-text {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: clamp(0.6rem, 2vw, 0.85rem);
+    color: var(--ink);
+    text-align: center;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  /* Dot mode */
+  .dot-grid {
+    display: grid;
+    gap: 2px;
+    justify-items: center;
+    align-items: center;
+  }
+  .dot {
+    background: var(--dot-color);
+    border-radius: 50%;
+    width: clamp(3px, 1vw, 6px);
+    height: clamp(3px, 1vw, 6px);
+  }
+
+  /* Fraction mode */
+  .frac {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    color: var(--frac-color);
+    line-height: 1;
+    gap: 0;
+  }
+  .frac-num, .frac-den {
+    font-size: clamp(0.5rem, 1.6vw, 0.72rem);
+    display: block;
+    text-align: center;
+    line-height: 1.1;
+  }
+  .frac-line {
+    display: block;
+    width: 100%;
+    height: 1.5px;
+    background: var(--frac-color);
+    margin: 1px 0;
+    min-width: 14px;
+  }
+  .frac-whole {
+    font-size: clamp(0.65rem, 2vw, 0.9rem);
+    font-weight: 900;
+    color: var(--frac-color);
+  }
+
+  /* Footer */
+  footer {
+    font-size: 0.75rem;
+    color: var(--hint-color);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: center;
+  }
+
+  @media (max-width: 360px) {
+    .mode-btn { padding: 8px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Maths <span>Clock</span></h1>
+
+<div class="mode-selector" role="group" aria-label="Clock label mode">
+  <button class="mode-btn active" id="btn-angles" data-mode="angles"
+    data-tooltip="Each hour = 30° of a full circle"
+    aria-pressed="true">Angles</button>
+  <button class="mode-btn" id="btn-dots" data-mode="dots"
+    data-tooltip="Count the dots to read the hour"
+    aria-pressed="false">Dots</button>
+  <button class="mode-btn" id="btn-fractions" data-mode="fractions"
+    data-tooltip="Each hour as a fraction of a full turn"
+    aria-pressed="false">Fractions</button>
+</div>
+
+<div class="clock-wrap" aria-label="Analogue clock">
+  <div class="clock-face" id="clockFace">
+    <!-- SVG for ticks -->
+    <svg class="clock-svg" viewBox="0 0 420 420" aria-hidden="true" id="tickSvg"></svg>
+
+    <!-- Hour labels -->
+    <div class="label-container" id="labelContainer" aria-hidden="true"></div>
+
+    <!-- Hint -->
+    <div class="center-hint" id="centerHint">
+      <span class="center-hint-text" id="centerHintText"></span>
+    </div>
+
+    <!-- Hands -->
+    <div class="hand hand-hour" id="handHour" aria-hidden="true"></div>
+    <div class="hand hand-minute" id="handMinute" aria-hidden="true"></div>
+    <div class="hand hand-second" id="handSecond" aria-hidden="true"></div>
+
+    <!-- Center dot -->
+    <div class="center-dot" aria-hidden="true"></div>
+  </div>
+</div>
+
+<!-- Live time for screen readers -->
+<div aria-live="polite" aria-atomic="true" class="sr-only" id="srTime"
+  style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"></div>
+
+<footer>A learning clock for curious minds</footer>
+
+<script>
+// ─── Data model ───────────────────────────────────────────────────────────────
+function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+
+const hours = Array.from({ length: 12 }, (_, i) => {
+  const h = i + 1;
+  const num = h, den = 12;
+  const g = gcd(num, den);
+  return {
+    hour: h,
+    angle: h * 30,
+    fracNum: h === 12 ? 1 : num / g,
+    fracDen: h === 12 ? 1 : den / g,
+    dots: h,
+    ariaAngles: `Hour ${h}, ${h * 30} degrees`,
+    ariaDots: `Hour ${h}, ${h} dot${h !== 1 ? 's' : ''}`,
+    ariaFractions: ariaFrac(h, num / g, den / g),
+  };
+});
+
+function ariaFrac(h, n, d) {
+  const words = {
+    '1/12': 'one twelfth', '1/6': 'one sixth', '1/4': 'one quarter',
+    '1/3': 'one third', '5/12': 'five twelfths', '1/2': 'one half',
+    '7/12': 'seven twelfths', '2/3': 'two thirds', '3/4': 'three quarters',
+    '5/6': 'five sixths', '11/12': 'eleven twelfths',
+  };
+  if (h === 12) return `Hour 12, one full turn`;
+  return `Hour ${h}, ${words[n+'/'+d] || n+'/'+d} of a turn`;
+}
+
+// ─── Dot grid layouts ─────────────────────────────────────────────────────────
+function dotLayout(n) {
+  // Returns {cols, rows, count} where dots fill left-to-right
+  if (n <= 3) return { cols: n, rows: 1 };
+  if (n === 4) return { cols: 2, rows: 2 };
+  if (n <= 6) return { cols: 3, rows: 2 };
+  if (n <= 9) return { cols: 3, rows: 3 };
+  return { cols: 4, rows: 3 };
+}
+
+function makeDotEl(count) {
+  const { cols, rows } = dotLayout(count);
+  const grid = document.createElement('div');
+  grid.className = 'dot-grid';
+  grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  grid.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  const total = cols * rows;
+  for (let i = 0; i < total; i++) {
+    const d = document.createElement('div');
+    if (i < count) {
+      d.className = 'dot';
+    } else {
+      // spacer
+      d.style.width = d.style.height = 'clamp(3px,1vw,6px)';
+      d.style.visibility = 'hidden';
+    }
+    grid.appendChild(d);
+  }
+  return grid;
+}
+
+// ─── Rendering ────────────────────────────────────────────────────────────────
+let currentMode = 'angles';
+const labelContainer = document.getElementById('labelContainer');
+const centerHint = document.getElementById('centerHint');
+const centerHintText = document.getElementById('centerHintText');
+
+function buildLabels(mode) {
+  labelContainer.innerHTML = '';
+  const r = 0.78; // fraction of radius
+  hours.forEach(h => {
+    const angleDeg = (h.hour * 30) - 90;
+    const angleRad = angleDeg * Math.PI / 180;
+    const cx = 50 + r * 50 * Math.cos(angleRad);
+    const cy = 50 + r * 50 * Math.sin(angleRad);
+
+    const el = document.createElement('div');
+    el.className = 'hour-label';
+    el.style.left = cx + '%';
+    el.style.top = cy + '%';
+
+    if (mode === 'angles') {
+      el.setAttribute('aria-label', h.ariaAngles);
+      const t = document.createElement('span');
+      t.className = 'angle-text';
+      t.textContent = h.angle + '°';
+      el.appendChild(t);
+    } else if (mode === 'dots') {
+      el.setAttribute('aria-label', h.ariaDots);
+      el.appendChild(makeDotEl(h.dots));
+    } else {
+      el.setAttribute('aria-label', h.ariaFractions);
+      if (h.fracDen === 1) {
+        const w = document.createElement('span');
+        w.className = 'frac-whole';
+        w.textContent = '1';
+        el.appendChild(w);
+      } else {
+        const frac = document.createElement('div');
+        frac.className = 'frac';
+        const num = document.createElement('span');
+        num.className = 'frac-num';
+        num.textContent = h.fracNum;
+        const line = document.createElement('span');
+        line.className = 'frac-line';
+        const den = document.createElement('span');
+        den.className = 'frac-den';
+        den.textContent = h.fracDen;
+        frac.append(num, line, den);
+        el.appendChild(frac);
+      }
+    }
+
+    labelContainer.appendChild(el);
+  });
+
+  // Center hint
+  if (mode === 'angles') {
+    centerHintText.textContent = 'Each step = 30°';
+    centerHint.classList.add('visible');
+  } else if (mode === 'fractions') {
+    centerHintText.textContent = 'Fraction of a full turn';
+    centerHint.classList.add('visible');
+  } else {
+    centerHint.classList.remove('visible');
+  }
+}
+
+// ─── Tick marks ───────────────────────────────────────────────────────────────
+function buildTicks() {
+  const svg = document.getElementById('tickSvg');
+  const cx = 210, cy = 210, r = 198;
+  let markup = '';
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * 2 * Math.PI - Math.PI / 2;
+    const isMajor = i % 5 === 0;
+    const len = isMajor ? 14 : 7;
+    const strokeW = isMajor ? 2.5 : 1;
+    const strokeC = isMajor ? '#1a1208' : '#c8b99a';
+    const x1 = cx + r * Math.cos(a);
+    const y1 = cy + r * Math.sin(a);
+    const x2 = cx + (r - len) * Math.cos(a);
+    const y2 = cy + (r - len) * Math.sin(a);
+    markup += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${strokeC}" stroke-width="${strokeW}" stroke-linecap="round"/>`;
+  }
+  svg.innerHTML = markup;
+}
+
+// ─── Clock hands ─────────────────────────────────────────────────────────────
+const handHour = document.getElementById('handHour');
+const handMinute = document.getElementById('handMinute');
+const handSecond = document.getElementById('handSecond');
+const srTime = document.getElementById('srTime');
+
+function updateClock() {
+  const now = new Date();
+  const s = now.getSeconds();
+  const m = now.getMinutes();
+  const h = now.getHours() % 12;
+
+  const sDeg = s * 6;
+  const mDeg = m * 6 + s * 0.1;
+  const hDeg = h * 30 + m * 0.5;
+
+  handSecond.style.transform = `rotate(${sDeg}deg)`;
+  handMinute.style.transform = `rotate(${mDeg}deg)`;
+  handHour.style.transform = `rotate(${hDeg}deg)`;
+
+  // SR time update every minute
+  if (s === 0) {
+    const hh = now.getHours(), mm = now.getMinutes();
+    srTime.textContent = `Time is ${hh}:${String(mm).padStart(2, '0')}`;
+  }
+}
+
+// ─── Mode switching ───────────────────────────────────────────────────────────
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+    currentMode = btn.dataset.mode;
+    buildLabels(currentMode);
+  });
+  btn.addEventListener('keydown', e => {
+    const btns = [...document.querySelectorAll('.mode-btn')];
+    const idx = btns.indexOf(btn);
+    if (e.key === 'ArrowRight') { e.preventDefault(); btns[(idx + 1) % 3].focus(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); btns[(idx + 2) % 3].focus(); }
+  });
+});
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildTicks();
+buildLabels(currentMode);
+updateClock();
+setInterval(updateClock, 1000);
+</script>
+</body>
+</html>
